@@ -83,6 +83,52 @@
         return json;
     }
 
+    // Deep links (the manifest's `deepLinks`). The shell keeps the URLs until the page collects them,
+    // so one that arrived before the page existed is not lost. `shell:open-url` only says "there is
+    // something to collect": every URL is delivered once, by draining, however it arrived.
+    var openUrlHandlers = [];
+    var draining = false;
+    var drainAgain = false;
+
+    async function drainOpenUrls() {
+        if (draining) {
+            drainAgain = true;
+            return;
+        }
+
+        draining = true;
+
+        try {
+            do {
+                drainAgain = false;
+
+                // Nobody listening: leave them queued in the shell for whoever subscribes next.
+                if (openUrlHandlers.length === 0) {
+                    return;
+                }
+
+                var answer = await call('POST', 'open-urls');
+                var urls = answer && Array.isArray(answer.urls) ? answer.urls : [];
+
+                urls.forEach(function (url) {
+                    openUrlHandlers.slice().forEach(function (handler) {
+                        try {
+                            handler(url);
+                        } catch (e) {
+                            console.error('GrafidaShell.onOpenUrl handler failed', e);
+                        }
+                    });
+                });
+            } while (drainAgain);
+        } finally {
+            draining = false;
+        }
+    }
+
+    function onOpenUrlEvent() {
+        drainOpenUrls().catch(function () { /* the shell went away or has no deep links */ });
+    }
+
     var api = {
         ShellUnavailableError: ShellUnavailableError,
         ShellError: ShellError,
@@ -207,6 +253,53 @@
             return function () {
                 root.removeEventListener('shell:drop', listener);
             };
+        },
+
+        /**
+         * Deep links: URLs of the schemes in the manifest's `deepLinks` that the operating system
+         * opened the app with (or handed to the running one). Calls `handler(url)` with each URL,
+         * unchanged, once; those that arrived before this call (a cold start) are delivered first.
+         * **A deep link is untrusted input**: any web page can make the system open one, so treat the
+         * URL as you would a query string and never act on it blindly.
+         *
+         * Resolves, once the first collection is done, to a function that removes the handler. Rejects
+         * with `ShellUnavailableError` outside the shell, and with `ShellError` (`not_found`) under a
+         * shell whose manifest has no `deepLinks`. With no handler subscribed, URLs stay queued in the
+         * shell (the newest 16).
+         * @param {function(string): void} handler
+         * @returns {Promise<function(): void>}
+         */
+        onOpenUrl: async function (handler) {
+            if (typeof handler !== 'function') {
+                throw new TypeError('onOpenUrl needs a function');
+            }
+
+            if (openUrlHandlers.length === 0) {
+                root.addEventListener('shell:open-url', onOpenUrlEvent);
+            }
+
+            openUrlHandlers.push(handler);
+
+            var remove = function () {
+                var at = openUrlHandlers.indexOf(handler);
+
+                if (at !== -1) {
+                    openUrlHandlers.splice(at, 1);
+                }
+
+                if (openUrlHandlers.length === 0) {
+                    root.removeEventListener('shell:open-url', onOpenUrlEvent);
+                }
+            };
+
+            try {
+                await drainOpenUrls();
+            } catch (e) {
+                remove();
+                throw e;
+            }
+
+            return remove;
         }
     };
 

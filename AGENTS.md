@@ -51,8 +51,9 @@ package is the PHP half of that contract. Grafida is consumer #1; the package mu
   reason to fall back. `available()` memoises one `GET _native/info` per page. `clipboardHeaders()` has the shell put the OS
   clipboard's text in a request's body (`X-Shell-Clipboard`), and `onDrop()` receives the files the
   shell took from a drop on the window, as tokens with the drop point (`shell:drop`). It has no JS test
-  suite of its own: it is exercised inside the real shell (grafida/shell's automation channel) and
-  in Grafida's SPA.
+  suite of its own: it is exercised inside the real shell (grafida/shell's automation channel, `scripts/dev/deeplinks.sh` for `onOpenUrl()`) and
+  in Grafida's SPA. `onOpenUrl()` delivers each deep link once by draining `POST _native/open-urls` (the
+  `shell:open-url` event is only a nudge) and resolves to its unsubscribe function, unlike `onDrop()`.
 - `Worker::serve()` is the loop on any three streams (tests drive it on `php://memory`);
   `Worker::run()` is `serve()` on stdio plus the ini settings and `exit()`.
 - No runtime dependencies. The worker runs on a static phpmicro SFX, so every extension or package

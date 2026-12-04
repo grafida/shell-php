@@ -1,3 +1,7 @@
+shell-php 0.3.0
+================================================================================
++ `shell.js`: `onOpenUrl()` receives the deep links an app with manifest `deepLinks` is opened with (needs shell 0.4.3)
+
 shell-php 0.2.1
 ================================================================================
 # [MEDIUM] Windows: an idle worker no longer polls its stdin (about 0.5 % of a core): it is opened as a blocking pipe
