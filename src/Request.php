@@ -39,17 +39,31 @@ final readonly class Request
     /** The URL's path as sent (still percent-encoded); `/` when the URL has none. */
     public function path(): string
     {
-        $path = parse_url($this->url, \PHP_URL_PATH);
+        $path = $this->split()[0];
 
-        return \is_string($path) && $path !== '' ? $path : '/';
+        return $path !== '' ? $path : '/';
     }
 
     /** The URL's raw query string, without the `?`; empty when there is none. */
     public function queryString(): string
     {
-        $query = parse_url($this->url, \PHP_URL_QUERY);
+        return $this->split()[1];
+    }
 
-        return \is_string($query) ? $query : '';
+    /**
+     * The path and the query of the URL, cut by hand. `parse_url()` is not used: some builds replace
+     * bytes 0x80 to 0x9F with `_` (PHP 8.6 on macOS), which are continuation bytes of ordinary
+     * UTF-8 letters, and the URL is verbatim.
+     *
+     * @return array{string, string}
+     */
+    private function split(): array
+    {
+        $rest = preg_replace('~^[A-Za-z][A-Za-z0-9+.\-]*://[^/?#]*~', '', $this->url) ?? $this->url;
+        $rest = explode('#', $rest, 2)[0];
+        [$path, $query] = explode('?', $rest, 2) + [1 => ''];
+
+        return [$path, $query];
     }
 
     /**

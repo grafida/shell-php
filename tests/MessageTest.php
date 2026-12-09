@@ -105,6 +105,18 @@ final class MessageTest extends TestCase
         self::assertSame('patch', (new Request('patch', 'shell://app/'))->method);
     }
 
+    public function testPathAndQueryAreCutByHandAndKeepEveryByte(): void
+    {
+        $request = new Request('GET', 'shell://user@app:80/a/Ελληνικά?q=Ε&r=1#frag?x');
+        self::assertSame('/a/Ελληνικά', $request->path());
+        self::assertSame('q=Ε&r=1', $request->queryString());
+        self::assertSame('Ε', $request->query('q'));
+        self::assertSame('/', (new Request('GET', 'shell://app?x=1'))->path());
+        self::assertSame('x=1', (new Request('GET', 'shell://app?x=1'))->queryString());
+        self::assertSame('', (new Request('GET', 'shell://app/p#x'))->queryString());
+        self::assertSame('/p', (new Request('GET', '/p?a=b'))->path());
+    }
+
     /** Same semantics as Boson's Query::get(): parse_str() decoding, first element of an array. */
     public function testQueryParametersAreDecodedLikeParseStr(): void
     {

@@ -2,6 +2,7 @@ shell-php 0.4.0
 ================================================================================
 + `shell.js`: `notify()` shows a system notification, whose click reaches `onOpenUrl()` (needs shell 0.5.0)
 + `shell.js`: `notificationStatus()` and `requestNotificationPermission()` say whether notifications work, and ask
++ `Request::path()` and `queryString()` kept every byte of a non-ASCII path on PHP 8.6 for macOS (`parse_url()` mangled some)
 
 shell-php 0.3.0
 ================================================================================
