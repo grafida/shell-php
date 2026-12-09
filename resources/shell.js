@@ -281,6 +281,8 @@
          * Whether system notifications work here. Never rejects and never prompts: outside the shell
          * `{supported: false, permission: 'unsupported', reason: 'no_shell', clicks: false}`, under a shell whose manifest has
          * no `notifications` (or one older than 0.5.0) the same with `reason: 'not_enabled'`.
+         * The answer is live, but the system sends no event when the user changes the setting: ask again on
+         * `focus` and `visibilitychange`.
          * @returns {Promise<{supported: boolean, permission: string, reason: ?string, clicks: boolean}>}
          */
         notificationStatus: function () {
