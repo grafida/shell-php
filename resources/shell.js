@@ -139,17 +139,16 @@
     // answer it: never a rejection. Not hosted by the shell: `no_shell`; the shell answered 404 (the
     // manifest has no `notifications`, or the shell is older than 0.5.0): `not_enabled`.
     function statusOf(promise) {
-        return promise.then(
-            function (s) {
-                return { supported: !!s.supported, permission: String(s.permission), reason: s.reason || null, clicks: !!s.clicks };
-            },
-            function (e) {
-                var reason = e instanceof ShellUnavailableError ? 'no_shell'
-                    : (e instanceof ShellError && e.code === 'not_found' ? 'not_enabled'
-                    : (e instanceof ShellError ? e.code : 'no_shell'));
-                return { supported: false, permission: 'unsupported', reason: reason, clicks: false };
-            }
-        );
+        // `.then(ok).catch(fail)`, not `.then(ok, fail)`: a malformed answer that makes `ok` throw
+        // is a failure too, and still resolves.
+        return promise.then(function (s) {
+            return { supported: !!s.supported, permission: String(s.permission), reason: s.reason || null, clicks: !!s.clicks };
+        }).catch(function (e) {
+            var reason = e instanceof ShellUnavailableError ? 'no_shell'
+                : (e instanceof ShellError && e.code === 'not_found' ? 'not_enabled'
+                : (e instanceof ShellError ? e.code : 'no_shell'));
+            return { supported: false, permission: 'unsupported', reason: reason, clicks: false };
+        });
     }
 
     var api = {
