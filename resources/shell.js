@@ -13,6 +13,12 @@
  * Under the shell, a refused call (an unknown token, a dialog already open) rejects with a
  * `ShellError` carrying the shell's error code: the shell is there, it just said no.
  *
+ * Notifications (the manifest's `notifications`; shell 0.5.0): `notify()` shows a system notification,
+ * whose click brings the app forward and reaches the `onOpenUrl()` handlers with the notification's
+ * `url` (one of the app's deep links). `notificationStatus()` and `requestNotificationPermission()`
+ * say whether notifications work here and never reject. Subscribe with `onOpenUrl()` before you notify:
+ * a click that arrives earlier waits in the shell's queue.
+ *
  * `available()` asks once per page and remembers the answer, so calling it before every dialog
  * costs nothing after the first time.
  *
@@ -127,6 +133,23 @@
 
     function onOpenUrlEvent() {
         drainOpenUrls().catch(function () { /* the shell went away or has no deep links */ });
+    }
+
+    // The status of the notifications, as `notificationStatus()` and `requestNotificationPermission()`
+    // answer it: never a rejection. Not hosted by the shell: `no_shell`; the shell answered 404 (the
+    // manifest has no `notifications`, or the shell is older than 0.5.0): `not_enabled`.
+    function statusOf(promise) {
+        return promise.then(
+            function (s) {
+                return { supported: !!s.supported, permission: String(s.permission), reason: s.reason || null, clicks: !!s.clicks };
+            },
+            function (e) {
+                var reason = e instanceof ShellUnavailableError ? 'no_shell'
+                    : (e instanceof ShellError && e.code === 'not_found' ? 'not_enabled'
+                    : (e instanceof ShellError ? e.code : 'no_shell'));
+                return { supported: false, permission: 'unsupported', reason: reason, clicks: false };
+            }
+        );
     }
 
     var api = {
@@ -253,6 +276,41 @@
             return function () {
                 root.removeEventListener('shell:drop', listener);
             };
+        },
+
+        /**
+         * Whether system notifications work here. Never rejects and never prompts: outside the shell
+         * `{supported: false, permission: 'unsupported', reason: 'no_shell', clicks: false}`, under a shell whose manifest has
+         * no `notifications` (or one older than 0.5.0) the same with `reason: 'not_enabled'`.
+         * @returns {Promise<{supported: boolean, permission: string, reason: ?string, clicks: boolean}>}
+         */
+        notificationStatus: function () {
+            return statusOf(call('GET', 'notifications'));
+        },
+
+        /** As notificationStatus(), but shows the system's prompt where there is one and the user has not answered. */
+        requestNotificationPermission: function () {
+            return statusOf(call('POST', 'notifications/permission', {}));
+        },
+
+        /**
+         * `POST _native/notify`: shows a system notification. `url` must be one of the app's deep links
+         * (manifest `deepLinks`); clicking the notification brings the app forward and delivers it to
+         * `onOpenUrl()` handlers. Title and body are plain text (200 and 1000 characters at most).
+         * Rejects with ShellUnavailableError outside the shell, ShellError otherwise (`not_found`, `bad_request`,
+         * `unsupported_url`, `notifications_unsupported`, `notifications_denied`, `too_many_notifications`, `notify_failed`).
+         * @param {{title: string, body?: string, url?: ?string}} options
+         * @returns {Promise<{id: string}>}
+         */
+        notify: function (options) {
+            options = options || {};
+            var body = { title: options.title, body: options.body === undefined ? '' : options.body };
+
+            if (options.url !== undefined && options.url !== null) {
+                body.url = options.url;
+            }
+
+            return call('POST', 'notify', body);
         },
 
         /**

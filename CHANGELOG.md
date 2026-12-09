@@ -1,3 +1,8 @@
+shell-php 0.4.0
+================================================================================
++ `shell.js`: `notify()` shows a system notification, whose click reaches `onOpenUrl()` (needs shell 0.5.0)
++ `shell.js`: `notificationStatus()` and `requestNotificationPermission()` say whether notifications work, and ask
+
 shell-php 0.3.0
 ================================================================================
 + `shell.js`: `onOpenUrl()` receives the deep links an app with manifest `deepLinks` is opened with (needs shell 0.4.3)

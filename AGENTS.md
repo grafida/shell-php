@@ -52,7 +52,7 @@ package is the PHP half of that contract. Grafida is consumer #1; the package mu
   clipboard's text in a request's body (`X-Shell-Clipboard`), and `onDrop()` receives the files the
   shell took from a drop on the window, as tokens with the drop point (`shell:drop`). It has no JS test
   suite of its own: it is exercised inside the real shell (grafida/shell's automation channel, `scripts/dev/deeplinks.sh` for `onOpenUrl()`) and
-  in Grafida's SPA. `onOpenUrl()` delivers each deep link once by draining `POST _native/open-urls` (the
+  in Grafida's SPA. `notificationStatus()` and `requestNotificationPermission()` never reject (the `available()` style: a page outside the shell, or a shell without `notifications`, gets `supported: false` and a `reason`), while `notify()` rejects with the shell's codes; they are exercised by grafida/shell's `scripts/dev/notifications.sh`. `onOpenUrl()` delivers each deep link once by draining `POST _native/open-urls` (the
   `shell:open-url` event is only a nudge) and resolves to its unsubscribe function, unlike `onDrop()`.
 - `Worker::serve()` is the loop on any three streams (tests drive it on `php://memory`);
   `Worker::run()` is `serve()` on stdio plus the ini settings and `exit()`.
